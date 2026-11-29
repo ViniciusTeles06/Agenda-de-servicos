@@ -25,14 +25,15 @@ Desenvolver uma aplicação que facilite o cadastro e a organização de serviç
 
 ## Repositório
 
-- GitHub: https://github.com/lfernandonassau/MBF202602007
-- Branch do front-end (Vinícius): https://github.com/lfernandonassau/MBF202602007/tree/feat/frontend-vinicius
+- Front-end: https://github.com/ViniciusTeles06/Agenda-de-servicos (pasta `frontend/`)
+- Back-end: https://github.com/lfernandonassau/MBF202602007
+- Código do front-end: pasta `frontend/` na branch `main`
 
 ### Como clonar e rodar
 
 ```bash
-git clone https://github.com/lfernandonassau/MBF202602007.git
-cd MBF202602007
+git clone https://github.com/ViniciusTeles06/Agenda-de-servicos.git
+cd Agenda-de-servicos
 git checkout feat/frontend-vinicius
 npm install
 npm run dev
