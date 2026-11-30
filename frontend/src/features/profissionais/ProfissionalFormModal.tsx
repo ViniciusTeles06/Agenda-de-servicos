@@ -61,13 +61,13 @@ function ProfissionalFormModal({ open, profissional, onClose, onSaved }: Profiss
   const [enviado, setEnviado] = useState(false)
   const [salvando, setSalvando] = useState(false)
 
-  const servicos = useConsulta(listarServicos, { busca: '', status: 'ativos', pagina: 0, tamanho: 100 })
+  const servicos = useConsulta(listarServicos, { busca: '', status: 'ativos', categoriaId: null, pagina: 0, tamanho: 100 })
   const editando = profissional !== null
 
-  const opcoes = [...(servicos.dados?.content ?? [])]
+  const opcoes: Array<{ id: number; nome: string; duracaoMinutos: number; ativo: boolean }> = [...(servicos.dados?.content ?? [])]
   for (const atual of profissional?.servicos ?? []) {
     if (!opcoes.some((item) => item.id === atual.id)) {
-      opcoes.push({ ...atual, descricao: null, duracaoMinutos: 0, ativo: false, totalProfissionais: 0 })
+      opcoes.push({ ...atual, duracaoMinutos: 0, ativo: false })
     }
   }
   opcoes.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))

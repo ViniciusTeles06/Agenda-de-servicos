@@ -34,3 +34,17 @@ export interface Disponibilidade {
   horaInicio: string
   horaFim: string
 }
+
+export interface AusenciaProfissional {
+  id: number
+  profissionalId: number
+  dataInicio: string
+  dataFim: string
+  motivo: string
+}
+
+export interface AusenciaProfissionalEntrada {
+  dataInicio: string
+  dataFim: string
+  motivo: string
+}

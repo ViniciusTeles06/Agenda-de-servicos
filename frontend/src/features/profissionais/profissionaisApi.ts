@@ -13,7 +13,7 @@ import type { Pagina } from '../../lib/api'
 import { registrarAtividade } from '../atividades/atividadesApi'
 import { CHAVE_PROFISSIONAIS, nomesDosServicos } from '../servicos/servicosApi'
 import { normalizarHora, ordenarIntervalos } from './horarios'
-import type { Disponibilidade, FiltrosProfissional, Profissional, ProfissionalEntrada } from './types'
+import type { AusenciaProfissional, AusenciaProfissionalEntrada, Disponibilidade, FiltrosProfissional, Profissional, ProfissionalEntrada } from './types'
 
 interface ProfissionalSalvo {
   id: number
@@ -32,6 +32,7 @@ const iniciais: ProfissionalSalvo[] = [
 ]
 
 const CHAVE_DISPONIBILIDADES = 'servicehub:disponibilidades'
+const CHAVE_AUSENCIAS = 'servicehub:ausencias-profissionais'
 
 function expediente(dias: number[], faixas: [string, string][]) {
   return dias.flatMap((diaSemana) => faixas.map(([horaInicio, horaFim]) => ({ diaSemana, horaInicio, horaFim })))
@@ -51,6 +52,7 @@ const disponibilidadesIniciais: Record<number, Disponibilidade[]> = {
 }
 
 let disponibilidades = lerArmazenado<Record<number, Disponibilidade[]>>(CHAVE_DISPONIBILIDADES, disponibilidadesIniciais)
+let ausencias = lerArmazenado<AusenciaProfissional[]>(CHAVE_AUSENCIAS, [])
 
 let profissionais = lerArmazenado<ProfissionalSalvo[]>(CHAVE_PROFISSIONAIS, iniciais)
 salvarArmazenado(CHAVE_PROFISSIONAIS, profissionais)
@@ -157,6 +159,8 @@ export async function excluirProfissional(id: number): Promise<void> {
   delete restantes[id]
   disponibilidades = restantes
   salvarArmazenado(CHAVE_DISPONIBILIDADES, restantes)
+  ausencias = ausencias.filter((item) => item.profissionalId !== id)
+  salvarArmazenado(CHAVE_AUSENCIAS, ausencias)
 }
 
 export async function listarDisponibilidades(profissionalId: number): Promise<Disponibilidade[]> {
@@ -188,4 +192,24 @@ export async function salvarDisponibilidades(profissionalId: number, lista: Disp
   salvarArmazenado(CHAVE_DISPONIBILIDADES, disponibilidades)
   registrarAtividade('profissional', `Horários de ${profissional.nome} atualizados`)
   return ordenada
+}
+
+export async function listarAusencias(profissionalId: number): Promise<AusenciaProfissional[]> {
+  if (apiAtiva('profissionais')) return requisicao<AusenciaProfissional[]>(`/api/profissionais/${profissionalId}/ausencias`)
+  await esperar()
+  buscarPorId(profissionalId)
+  return ausencias.filter((item) => item.profissionalId === profissionalId).sort((a, b) => a.dataInicio.localeCompare(b.dataInicio))
+}
+
+export async function criarAusencia(profissionalId: number, dados: AusenciaProfissionalEntrada): Promise<AusenciaProfissional> {
+  if (apiAtiva('profissionais')) return requisicao<AusenciaProfissional>(`/api/profissionais/${profissionalId}/ausencias`, {
+    method: 'POST', body: JSON.stringify(dados),
+  })
+  await esperar(350)
+  const profissional = buscarPorId(profissionalId)
+  const nova: AusenciaProfissional = { ...dados, profissionalId, id: Math.max(0, ...ausencias.map((item) => item.id)) + 1 }
+  ausencias = [...ausencias, nova].sort((a, b) => a.dataInicio.localeCompare(b.dataInicio))
+  salvarArmazenado(CHAVE_AUSENCIAS, ausencias)
+  registrarAtividade('profissional', `Folga ou férias cadastradas para ${profissional.nome}`)
+  return nova
 }

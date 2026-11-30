@@ -13,6 +13,7 @@ import type { Pagina } from '../../lib/api'
 import { formatarDuracao } from '../../lib/formatters'
 import { registrarAtividade } from '../atividades/atividadesApi'
 import type { FiltrosServico, Servico, ServicoEntrada } from './types'
+import { listarCategorias } from './categoriasApi'
 
 const CHAVE = 'servicehub:servicos'
 const usarApi = apiAtiva('servicos')
@@ -25,6 +26,8 @@ interface ServicoApi {
   descricao: string | null
   duracaoMinutos: number
   ativo: boolean
+  categoriaId: number
+  categoriaNome: string
 }
 
 function daApi(servico: ServicoApi): Servico {
@@ -32,7 +35,7 @@ function daApi(servico: ServicoApi): Servico {
 }
 
 function corpoDaApi(dados: ServicoEntrada) {
-  return JSON.stringify({ nome: dados.nome, descricao: dados.descricao, duracaoMinutos: dados.duracaoMinutos })
+  return JSON.stringify({ nome: dados.nome, descricao: dados.descricao, duracaoMinutos: dados.duracaoMinutos, categoriaId: dados.categoriaId })
 }
 
 async function alinharStatus(servico: ServicoApi, ativo: boolean) {
@@ -43,19 +46,20 @@ async function alinharStatus(servico: ServicoApi, ativo: boolean) {
 export const CHAVE_PROFISSIONAIS = 'servicehub:profissionais'
 
 const iniciais: Servico[] = [
-  { id: 1, nome: 'Corte de cabelo', descricao: 'Corte masculino ou feminino', duracaoMinutos: 30, ativo: true, totalProfissionais: 2 },
-  { id: 2, nome: 'Barba', descricao: 'Aparar e modelar a barba', duracaoMinutos: 20, ativo: true, totalProfissionais: 2 },
-  { id: 3, nome: 'Coloração', descricao: 'Coloração completa dos fios', duracaoMinutos: 90, ativo: true, totalProfissionais: 1 },
-  { id: 4, nome: 'Manicure', descricao: 'Cuidado e esmaltação das unhas', duracaoMinutos: 45, ativo: true, totalProfissionais: 1 },
-  { id: 5, nome: 'Massagem relaxante', descricao: 'Massagem corporal de relaxamento', duracaoMinutos: 60, ativo: true, totalProfissionais: 1 },
-  { id: 6, nome: 'Escova modeladora', descricao: 'Escova com finalização e brilho', duracaoMinutos: 40, ativo: true, totalProfissionais: 0 },
-  { id: 7, nome: 'Hidratação capilar', descricao: 'Tratamento de hidratação profunda', duracaoMinutos: 50, ativo: true, totalProfissionais: 0 },
-  { id: 8, nome: 'Design de sobrancelha', descricao: 'Modelagem com pinça e linha', duracaoMinutos: 25, ativo: true, totalProfissionais: 0 },
-  { id: 9, nome: 'Pedicure', descricao: 'Cuidado e esmaltação dos pés', duracaoMinutos: 50, ativo: false, totalProfissionais: 0 },
-  { id: 10, nome: 'Limpeza de pele', descricao: null, duracaoMinutos: 75, ativo: false, totalProfissionais: 0 },
+  { id: 1, nome: 'Corte de cabelo', descricao: 'Corte masculino ou feminino', duracaoMinutos: 30, ativo: true, totalProfissionais: 2, categoriaId: 1, categoriaNome: 'Cabelo' },
+  { id: 2, nome: 'Barba', descricao: 'Aparar e modelar a barba', duracaoMinutos: 20, ativo: true, totalProfissionais: 2, categoriaId: 2, categoriaNome: 'Barba' },
+  { id: 3, nome: 'Coloração', descricao: 'Coloração completa dos fios', duracaoMinutos: 90, ativo: true, totalProfissionais: 1, categoriaId: 1, categoriaNome: 'Cabelo' },
+  { id: 4, nome: 'Manicure', descricao: 'Cuidado e esmaltação das unhas', duracaoMinutos: 45, ativo: true, totalProfissionais: 1, categoriaId: 3, categoriaNome: 'Unhas' },
+  { id: 5, nome: 'Massagem relaxante', descricao: 'Massagem corporal de relaxamento', duracaoMinutos: 60, ativo: true, totalProfissionais: 1, categoriaId: 4, categoriaNome: 'Estética' },
+  { id: 6, nome: 'Escova modeladora', descricao: 'Escova com finalização e brilho', duracaoMinutos: 40, ativo: true, totalProfissionais: 0, categoriaId: 1, categoriaNome: 'Cabelo' },
+  { id: 7, nome: 'Hidratação capilar', descricao: 'Tratamento de hidratação profunda', duracaoMinutos: 50, ativo: true, totalProfissionais: 0, categoriaId: 1, categoriaNome: 'Cabelo' },
+  { id: 8, nome: 'Design de sobrancelha', descricao: 'Modelagem com pinça e linha', duracaoMinutos: 25, ativo: true, totalProfissionais: 0, categoriaId: 4, categoriaNome: 'Estética' },
+  { id: 9, nome: 'Pedicure', descricao: 'Cuidado e esmaltação dos pés', duracaoMinutos: 50, ativo: false, totalProfissionais: 0, categoriaId: 3, categoriaNome: 'Unhas' },
+  { id: 10, nome: 'Limpeza de pele', descricao: null, duracaoMinutos: 75, ativo: false, totalProfissionais: 0, categoriaId: 4, categoriaNome: 'Estética' },
 ]
 
 let servicos = lerArmazenado<Servico[]>(CHAVE, iniciais)
+salvarArmazenado(CHAVE, servicos)
 
 function contarProfissionais(servico: Servico) {
   const vinculos = lerArmazenado<{ servicoIds: number[] }[] | null>(CHAVE_PROFISSIONAIS, null)
@@ -102,18 +106,22 @@ export async function listarServicos(filtros: FiltrosServico): Promise<Pagina<Se
     const lista = await requisicao<ServicoApi[]>(`/api/servicos${query}`)
     const termo = normalizarTexto(filtros.busca)
     const filtrados = lista
-      .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''}`).includes(termo))
+      .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''} ${item.categoriaNome}`).includes(termo))
+      .filter((item) => filtros.categoriaId === null || item.categoriaId === filtros.categoriaId)
       .map(daApi)
     return paginar(filtrados, filtros.pagina, filtros.tamanho)
   }
 
+  servicos = lerArmazenado<Servico[]>(CHAVE, iniciais)
   await esperar()
   const termo = normalizarTexto(filtros.busca)
 
   const filtrados = servicos
+    .map((item) => ({ ...item, categoriaId: item.categoriaId ?? 1, categoriaNome: item.categoriaNome ?? 'Cabelo' }))
     .map(comContagem)
     .filter((item) => filtros.status === 'todos' || item.ativo === (filtros.status === 'ativos'))
-    .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''}`).includes(termo))
+    .filter((item) => filtros.categoriaId === null || item.categoriaId === filtros.categoriaId)
+    .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''} ${item.categoriaNome ?? ''}`).includes(termo))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
   return paginar(filtrados, filtros.pagina, filtros.tamanho)
@@ -128,7 +136,9 @@ export async function criarServico(dados: ServicoEntrada): Promise<Servico> {
   await esperar(500)
   garantirNomeUnico(dados.nome)
   const id = Math.max(0, ...servicos.map((item) => item.id)) + 1
-  const novo: Servico = { ...dados, id, totalProfissionais: 0 }
+  const categoria = (await listarCategorias()).find((item) => item.id === dados.categoriaId)
+  if (!categoria) throw new ApiError(400, 'Selecione uma categoria válida.')
+  const novo: Servico = { ...dados, id, categoriaNome: categoria.nome, totalProfissionais: 0 }
   salvar([...servicos, novo])
   registrarAtividade('servico', `Novo serviço ${novo.nome} cadastrado`)
   return novo
@@ -143,7 +153,9 @@ export async function atualizarServico(id: number, dados: ServicoEntrada): Promi
   await esperar(500)
   const atual = buscarPorId(id)
   garantirNomeUnico(dados.nome, id)
-  const atualizado: Servico = { ...atual, ...dados }
+  const categoria = (await listarCategorias()).find((item) => item.id === dados.categoriaId)
+  if (!categoria) throw new ApiError(400, 'Selecione uma categoria válida.')
+  const atualizado: Servico = { ...atual, ...dados, categoriaNome: categoria.nome }
   salvar(servicos.map((item) => (item.id === id ? atualizado : item)))
   registrarAtividade(
     'servico',
