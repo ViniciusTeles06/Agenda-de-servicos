@@ -20,7 +20,14 @@ function salvar(lista: CategoriaServico[]) {
 }
 
 export async function listarCategorias(): Promise<CategoriaServico[]> {
-  if (usarApi) return requisicao<CategoriaServico[]>('/api/categorias-servicos')
+  if (usarApi) {
+    try {
+      return await requisicao<CategoriaServico[]>('/api/categorias-servicos')
+    } catch {
+      // O back ainda nao tem o modulo de categorias
+      return [{ id: 0, nome: 'Geral', descricao: null }]
+    }
+  }
   await esperar(120)
   return [...categorias].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 }

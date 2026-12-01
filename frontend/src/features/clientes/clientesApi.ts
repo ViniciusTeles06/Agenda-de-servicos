@@ -85,9 +85,9 @@ function enderecoDaApi(e: EnderecoDaApi): EnderecoCliente {
 async function buscarEndereco(clienteId: number): Promise<EnderecoCliente> {
   try {
     return enderecoDaApi(await requisicao<EnderecoDaApi>(`/api/clientes/${clienteId}/endereco`))
-  } catch (erro) {
-    if (erro instanceof ApiError && erro.status === 404) return ENDERECO_VAZIO
-    throw erro
+  } catch {
+    // Sem endereco cadastrado (404) ou falha so no endereco: a lista de clientes aparece mesmo assim
+    return ENDERECO_VAZIO
   }
 }
 

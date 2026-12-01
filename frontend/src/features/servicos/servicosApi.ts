@@ -26,12 +26,13 @@ interface ServicoApi {
   descricao: string | null
   duracaoMinutos: number
   ativo: boolean
-  categoriaId: number
-  categoriaNome: string
+  categoriaId?: number
+  categoriaNome?: string
 }
 
 function daApi(servico: ServicoApi): Servico {
-  return { ...servico, totalProfissionais: null }
+  // O back ainda nao tem categorias: sem categoria, o servico entra em "Geral"
+  return { ...servico, categoriaId: servico.categoriaId ?? 0, categoriaNome: servico.categoriaNome ?? 'Geral', totalProfissionais: null }
 }
 
 function corpoDaApi(dados: ServicoEntrada) {
@@ -106,9 +107,9 @@ export async function listarServicos(filtros: FiltrosServico): Promise<Pagina<Se
     const lista = await requisicao<ServicoApi[]>(`/api/servicos${query}`)
     const termo = normalizarTexto(filtros.busca)
     const filtrados = lista
-      .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''} ${item.categoriaNome}`).includes(termo))
-      .filter((item) => filtros.categoriaId === null || item.categoriaId === filtros.categoriaId)
+      .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.descricao ?? ''} ${item.categoriaNome ?? ''}`).includes(termo))
       .map(daApi)
+      .filter((item) => filtros.categoriaId === null || item.categoriaId === filtros.categoriaId)
     return paginar(filtrados, filtros.pagina, filtros.tamanho)
   }
 

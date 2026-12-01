@@ -78,16 +78,43 @@ function garantirEmailUnico(email: string, ignorarId?: number) {
   if (repetido) throw new ApiError(409, 'Já existe um profissional com esse e-mail.')
 }
 
+// ------------------------------- API real -------------------------------
+
+interface ProfissionalDaApi {
+  id: number
+  nome: string
+  email: string
+  telefone: string | null
+  ativo: boolean
+  servicos: { id: number; nome: string }[]
+}
+
+function profissionalDaApi(p: ProfissionalDaApi): Profissional {
+  return { ...p, servicos: p.servicos.map((s) => ({ id: s.id, nome: s.nome })) }
+}
+
+function corpoProfissional(dados: ProfissionalEntrada) {
+  return JSON.stringify({ nome: dados.nome, email: dados.email, telefone: dados.telefone || null })
+}
+
+/** Deixa os servicos vinculados no back iguais aos escolhidos no formulario. */
+async function sincronizarServicos(id: number, atuais: number[], desejados: number[]) {
+  const adicionar = desejados.filter((s) => !atuais.includes(s))
+  const remover = atuais.filter((s) => !desejados.includes(s))
+  for (const servicoId of adicionar) await requisicao(`/api/profissionais/${id}/servicos/${servicoId}`, { method: 'PUT' })
+  for (const servicoId of remover) await requisicao(`/api/profissionais/${id}/servicos/${servicoId}`, { method: 'DELETE' })
+  return profissionalDaApi(await requisicao<ProfissionalDaApi>(`/api/profissionais/${id}`))
+}
+
 export async function listarProfissionais(filtros: FiltrosProfissional): Promise<Pagina<Profissional>> {
   if (apiAtiva('profissionais')) {
-    const query = montarQuery({
-      busca: filtros.busca,
-      ativo: filtros.status === 'todos' ? undefined : filtros.status === 'ativos',
-      page: filtros.pagina,
-      size: filtros.tamanho,
-      sort: 'nome,asc',
-    })
-    return requisicao(`/api/profissionais${query}`)
+    const query = montarQuery({ ativo: filtros.status === 'todos' ? undefined : filtros.status === 'ativos' })
+    const lista = (await requisicao<ProfissionalDaApi[]>(`/api/profissionais${query}`)).map(profissionalDaApi)
+    const termo = normalizarTexto(filtros.busca)
+    const filtrados = lista
+      .filter((item) => !termo || normalizarTexto(`${item.nome} ${item.email} ${item.servicos.map((s) => s.nome).join(' ')}`).includes(termo))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    return paginar(filtrados, filtros.pagina, filtros.tamanho)
   }
 
   await esperar()
@@ -107,7 +134,7 @@ export async function listarProfissionais(filtros: FiltrosProfissional): Promise
 }
 
 export async function obterProfissional(id: number): Promise<Profissional> {
-  if (apiAtiva('profissionais')) return requisicao(`/api/profissionais/${id}`)
+  if (apiAtiva('profissionais')) return profissionalDaApi(await requisicao<ProfissionalDaApi>(`/api/profissionais/${id}`))
 
   await esperar()
   return paraResposta(buscarPorId(id))
@@ -115,7 +142,9 @@ export async function obterProfissional(id: number): Promise<Profissional> {
 
 export async function criarProfissional(dados: ProfissionalEntrada): Promise<Profissional> {
   if (apiAtiva('profissionais')) {
-    return requisicao('/api/profissionais', { method: 'POST', body: JSON.stringify(dados) })
+    const criado = await requisicao<ProfissionalDaApi>('/api/profissionais', { method: 'POST', body: corpoProfissional(dados) })
+    if (!dados.ativo) await requisicao(`/api/profissionais/${criado.id}/desativar`, { method: 'PATCH' })
+    return sincronizarServicos(criado.id, criado.servicos.map((s) => s.id), dados.servicoIds)
   }
 
   await esperar(500)
@@ -129,7 +158,9 @@ export async function criarProfissional(dados: ProfissionalEntrada): Promise<Pro
 
 export async function atualizarProfissional(id: number, dados: ProfissionalEntrada): Promise<Profissional> {
   if (apiAtiva('profissionais')) {
-    return requisicao(`/api/profissionais/${id}`, { method: 'PUT', body: JSON.stringify(dados) })
+    const atualizado = await requisicao<ProfissionalDaApi>(`/api/profissionais/${id}`, { method: 'PUT', body: corpoProfissional(dados) })
+    if (atualizado.ativo !== dados.ativo) await requisicao(`/api/profissionais/${id}/${dados.ativo ? 'ativar' : 'desativar'}`, { method: 'PATCH' })
+    return sincronizarServicos(id, atualizado.servicos.map((s) => s.id), dados.servicoIds)
   }
 
   await esperar(500)
@@ -143,7 +174,7 @@ export async function atualizarProfissional(id: number, dados: ProfissionalEntra
 
 export async function alterarStatusProfissional(id: number, ativo: boolean): Promise<Profissional> {
   if (apiAtiva('profissionais')) {
-    return requisicao(`/api/profissionais/${id}/${ativo ? 'ativar' : 'desativar'}`, { method: 'PATCH' })
+    return profissionalDaApi(await requisicao<ProfissionalDaApi>(`/api/profissionais/${id}/${ativo ? 'ativar' : 'desativar'}`, { method: 'PATCH' }))
   }
 
   await esperar(300)
@@ -155,7 +186,7 @@ export async function alterarStatusProfissional(id: number, ativo: boolean): Pro
 
 export async function excluirProfissional(id: number): Promise<void> {
   if (apiAtiva('profissionais')) {
-    return requisicao(`/api/profissionais/${id}`, { method: 'DELETE' })
+    throw new ApiError(405, 'A API não permite excluir profissionais. Desative o profissional para tirá-lo da agenda.')
   }
 
   await esperar(500)
@@ -187,10 +218,18 @@ export async function salvarDisponibilidades(profissionalId: number, lista: Disp
   const ordenada = ordenarIntervalos(lista)
 
   if (apiAtiva('profissionais')) {
-    return requisicao(`/api/profissionais/${profissionalId}/disponibilidades`, {
-      method: 'PUT',
-      body: JSON.stringify(ordenada),
-    })
+    // O back guarda cada janela separada: apaga as antigas e cadastra as novas
+    const antigas = await requisicao<{ id: number }[]>(`/api/profissionais/${profissionalId}/disponibilidades`)
+    for (const janela of antigas) {
+      await requisicao(`/api/profissionais/${profissionalId}/disponibilidades/${janela.id}`, { method: 'DELETE' })
+    }
+    for (const janela of ordenada) {
+      await requisicao(`/api/profissionais/${profissionalId}/disponibilidades`, {
+        method: 'POST',
+        body: JSON.stringify({ diaSemana: janela.diaSemana, horaInicio: janela.horaInicio, horaFim: janela.horaFim }),
+      })
+    }
+    return ordenada
   }
 
   await esperar(500)
@@ -202,7 +241,13 @@ export async function salvarDisponibilidades(profissionalId: number, lista: Disp
 }
 
 export async function listarAusencias(profissionalId: number): Promise<AusenciaProfissional[]> {
-  if (apiAtiva('profissionais')) return requisicao<AusenciaProfissional[]>(`/api/profissionais/${profissionalId}/ausencias`)
+  if (apiAtiva('profissionais')) {
+    try {
+      return await requisicao<AusenciaProfissional[]>(`/api/profissionais/${profissionalId}/ausencias`)
+    } catch {
+      return [] // o back ainda nao tem folgas/ferias
+    }
+  }
   await esperar()
   buscarPorId(profissionalId)
   return ausencias.filter((item) => item.profissionalId === profissionalId).sort((a, b) => a.dataInicio.localeCompare(b.dataInicio))
