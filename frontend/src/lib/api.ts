@@ -75,7 +75,7 @@ export async function requisicao<T>(caminho: string, opcoes: RequestInit = {}): 
   const corpo = await resposta.json().catch(() => null)
 
   if (!resposta.ok) {
-    if (resposta.status === 401 && token) encerrarSessao()
+    if (resposta.status === 401 && token) encerrarSessao('expirou')
 
     throw new ApiError(
       resposta.status,
@@ -84,7 +84,16 @@ export async function requisicao<T>(caminho: string, opcoes: RequestInit = {}): 
     )
   }
 
-  return corpo as T
+  return converterPagina(corpo) as T
+}
+
+/** O back devolve a pagina como PaginaResponse (conteudo, totalElementos...). Aqui ela vira o formato usado nas telas. */
+function converterPagina(corpo: unknown) {
+  if (corpo && typeof corpo === 'object' && 'conteudo' in corpo && 'totalElementos' in corpo) {
+    const p = corpo as { conteudo: unknown[]; pagina: number; tamanho: number; totalElementos: number; totalPaginas: number }
+    return { content: p.conteudo, totalElements: p.totalElementos, totalPages: p.totalPaginas, number: p.pagina, size: p.tamanho }
+  }
+  return corpo
 }
 
 export function esperar(ms = 350) {

@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import { ApiError } from '../../lib/api'
-import { obterSessao, salvarSessao } from '../../lib/sessao'
+import { useSessaoContexto } from '../../lib/sessaoContext'
 import AuthLayout from './AuthLayout'
 import AvisoErro from './AvisoErro'
 import CampoSenha from './CampoSenha'
@@ -22,7 +22,8 @@ function LoginPage() {
   const location = useLocation()
   const destino = (location.state as { de?: string } | null)?.de ?? '/app'
 
-  const [jaConectado] = useState(() => obterSessao() !== null)
+  const { estado, iniciar } = useSessaoContexto()
+  const [jaConectado] = useState(() => estado.sessao !== null)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erros, setErros] = useState<Erros>({})
@@ -48,7 +49,7 @@ function LoginPage() {
 
     try {
       const sessao = await entrar({ email: email.trim(), senha })
-      salvarSessao(sessao)
+      iniciar(sessao)
       navigate(destino, { replace: true })
     } catch (erro) {
       setErroGeral(erro instanceof ApiError ? erro.message : 'Algo deu errado. Tente de novo.')
@@ -71,6 +72,11 @@ function LoginPage() {
       }
     >
       <form noValidate onSubmit={enviar} className="flex flex-col gap-5">
+        {estado.expirou && !erroGeral && (
+          <p role="status" className="rounded-md bg-page px-3 py-2.5 text-xs leading-snug text-muted">
+            Sua sessão expirou. Entre de novo para continuar.
+          </p>
+        )}
         {erroGeral && <AvisoErro mensagem={erroGeral} tentativa={tentativa} />}
 
         <Input
