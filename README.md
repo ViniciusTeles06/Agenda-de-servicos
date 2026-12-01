@@ -4,6 +4,10 @@ Sistema web para negócios que trabalham com hora marcada (salões, barbearias, 
 
 Projeto acadêmico desenvolvido em grupo no curso de Ciência da Computação da UNINASSAU.
 
+**Acesse online:** https://servicehub-seven-blush.vercel.app
+
+> O site publicado roda em modo demonstração. Entre com qualquer e-mail e senha válidos para explorar o painel.
+
 ## Funcionalidades
 
 | Módulo | O que faz |
