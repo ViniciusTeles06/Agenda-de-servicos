@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { catalogosDemo } from '../dados/dadosDemo';
 import { agendamentosStore } from '../store/agendamentosStore';
 import type { AgendamentoDetalhado, Catalogos } from '../types';
 
@@ -10,7 +9,9 @@ export function useAgendamentosDetalhados(): readonly AgendamentoDetalhado[] {
   return useSyncExternalStore(agendamentosStore.assinar, obterDetalhados, obterDetalhados);
 }
 
-/** Clientes, profissionais e serviços. Hoje são dados demonstrativos; futuramente virão da API. */
+const obterCatalogos = (): Catalogos => agendamentosStore.obterEstado().catalogos;
+
+/** Clientes, profissionais e serviços (da API quando ela está ligada; senão, dados demonstrativos). */
 export function useCatalogos(): Catalogos {
-  return catalogosDemo;
+  return useSyncExternalStore(agendamentosStore.assinar, obterCatalogos, obterCatalogos);
 }
