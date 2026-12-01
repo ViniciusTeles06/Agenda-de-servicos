@@ -11,6 +11,7 @@ const navItems = [
   { to: '/app/servicos', label: 'Serviços', end: false },
   { to: '/app/profissionais', label: 'Profissionais', end: false },
   { to: '/app/clientes', label: 'Clientes', end: false },
+  { to: '/app/pagamentos', label: 'Pagamentos', end: false },
   { to: '/app/atividades', label: 'Atividades', end: false },
 ]
 
