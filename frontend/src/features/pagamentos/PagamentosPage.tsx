@@ -141,7 +141,7 @@ function PagamentosPage() {
     pagina,
     tamanho: TAMANHO_PAGINA,
   })
-  const resumo = useConsulta(obterResumo, undefined)
+  const resumo = useConsulta(obterResumo, null)
 
   const [formulario, setFormulario] = useState({ open: false, chave: 0 })
   const [estorno, setEstorno] = useState<{ open: boolean; pagamento: Pagamento | null; chave: number }>({
