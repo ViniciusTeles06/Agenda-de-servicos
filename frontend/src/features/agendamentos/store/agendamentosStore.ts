@@ -11,6 +11,7 @@
  */
 import { ApiError, apiAtiva } from '../../../lib/api';
 import { catalogosDemo, criarAgendamentosDemo } from '../dados/dadosDemo';
+import { registrarAtividade } from '../../atividades/atividadesApi';
 import { atualizarNaApi, carregarDaApi, criarNaApi, mudarStatusNaApi } from './agendamentosApi';
 import type {
   Agendamento,
@@ -130,9 +131,12 @@ function carregar(): Promise<void> {
 }
 
 /** Grava na API depois da validação da tela. Se a API recusar, desfaz a mudança local e avisa. */
-function sincronizar(chamada: Promise<Agendamento>, idLocal: string, anterior: Agendamento | null): void {
+function sincronizar(chamada: Promise<Agendamento>, idLocal: string, anterior: Agendamento | null, atividade: string): void {
   chamada
-    .then((salvo) => trocar(idLocal, salvo))
+    .then((salvo) => {
+      trocar(idLocal, salvo);
+      registrarAtividade('agendamento', atividade);
+    })
     .catch((erro: unknown) => {
       trocar(idLocal, anterior);
       avisarFalha(erro);
@@ -197,7 +201,7 @@ export const agendamentosStore = {
       status: 'aguardando',
     };
     publicar(montarEstado(estado.agendamentos.concat(novo), estado.proximoNumero + 1));
-    if (usarApi) sincronizar(criarNaApi(dados), novo.id, null);
+    if (usarApi) sincronizar(criarNaApi(dados), novo.id, null, `Novo agendamento de ${clientesPorId.get(dados.clienteId)?.nome ?? 'cliente'}`);
     return { ok: true, dados: novo };
   },
 
@@ -220,7 +224,7 @@ export const agendamentosStore = {
       duracaoMin: servico.duracaoMin,
     };
     publicar(montarEstado(estado.agendamentos.map((a) => (a.id === id ? atualizado : a)), estado.proximoNumero));
-    if (usarApi) sincronizar(atualizarNaApi(id, dados), id, original);
+    if (usarApi) sincronizar(atualizarNaApi(id, dados), id, original, `Agendamento de ${clientesPorId.get(dados.clienteId)?.nome ?? 'cliente'} atualizado`);
     return { ok: true, dados: atualizado };
   },
 
@@ -237,7 +241,10 @@ export const agendamentosStore = {
     }
     const atualizado: Agendamento = { ...atual, status };
     publicar(montarEstado(estado.agendamentos.map((a) => (a.id === id ? atualizado : a)), estado.proximoNumero));
-    if (usarApi) sincronizar(mudarStatusNaApi(id, status === 'cancelado' ? 'cancelar' : 'confirmar'), id, atual);
+    if (usarApi) {
+      const nome = clientesPorId.get(atual.clienteId)?.nome ?? 'cliente';
+      sincronizar(mudarStatusNaApi(id, status === 'cancelado' ? 'cancelar' : 'confirmar'), id, atual, `Agendamento de ${nome} ${status === 'cancelado' ? 'cancelado' : 'confirmado'}`);
+    }
     return { ok: true, dados: atualizado };
   },
 
