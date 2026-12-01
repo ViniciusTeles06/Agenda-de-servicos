@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Clock3, Pencil, Plus, Power, RotateCcw, Search, Trash2, UsersRound } from 'lucide-react'
+import { Clock3, Pencil, Plus, Power, RotateCcw, Search, Tags, Trash2, UsersRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import PageHeader from '../../components/layout/PageHeader'
 import Button from '../../components/ui/Button'
@@ -14,7 +14,9 @@ import { useToast } from '../../components/ui/toast/toastContext'
 import { formatarDuracao, pluralizar } from '../../lib/formatters'
 import { useConsulta } from '../../lib/useConsulta'
 import { useDebounce } from '../../lib/useDebounce'
+import { listarCategorias } from './categoriasApi'
 import ServicoFormModal from './ServicoFormModal'
+import CategoriasServicoModal from './CategoriasServicoModal'
 import { alterarStatusServico, excluirServico, listarServicos, servicoPodeSerExcluido } from './servicosApi'
 import type { FiltroStatus, Servico } from './types'
 
@@ -86,12 +88,15 @@ function ServicosPage() {
 
   const [busca, setBusca] = useState('')
   const [status, setStatus] = useState<FiltroStatus>('todos')
+  const [categoriaId, setCategoriaId] = useState<number | null>(null)
   const [pagina, setPagina] = useState(0)
   const buscaAtrasada = useDebounce(busca.trim(), 300)
+  const consultaCategorias = useConsulta(listarCategorias, null)
 
   const { dados, erro, carregando, recarregar } = useConsulta(listarServicos, {
     busca: buscaAtrasada,
     status,
+    categoriaId,
     pagina,
     tamanho: TAMANHO_PAGINA,
   })
@@ -107,9 +112,10 @@ function ServicosPage() {
     chave: 0,
   })
   const [alterandoId, setAlterandoId] = useState<number | null>(null)
+  const [categoriasAbertas, setCategoriasAbertas] = useState(false)
 
   const servicos = dados?.content ?? []
-  const filtrando = buscaAtrasada !== '' || status !== 'todos'
+  const filtrando = buscaAtrasada !== '' || status !== 'todos' || categoriaId !== null
   const primeiraCarga = carregando && !dados
 
   function abrirFormulario(servico: Servico | null) {
@@ -131,6 +137,7 @@ function ServicosPage() {
   function limparFiltros() {
     setBusca('')
     setStatus('todos')
+    setCategoriaId(null)
     setPagina(0)
   }
 
@@ -186,9 +193,14 @@ function ServicosPage() {
         title="Serviços"
         description="Cadastre o que o seu negócio oferece e quanto tempo cada atendimento leva."
         actions={
-          <Button icon={<Plus {...iconProps} />} iconHover="rotate" onClick={() => abrirFormulario(null)}>
-            Novo serviço
-          </Button>
+          <>
+            <Button variant="secondary" icon={<Tags {...iconProps} />} onClick={() => setCategoriasAbertas(true)}>
+              Categorias
+            </Button>
+            <Button icon={<Plus {...iconProps} />} iconHover="rotate" onClick={() => abrirFormulario(null)}>
+              Novo serviço
+            </Button>
+          </>
         }
       />
 
@@ -207,6 +219,16 @@ function ServicosPage() {
             containerClassName="w-full sm:max-w-[320px]"
           />
 
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <select
+            aria-label="Filtrar por categoria"
+            value={categoriaId ?? ''}
+            onChange={(event) => { setCategoriaId(event.target.value ? Number(event.target.value) : null); setPagina(0) }}
+            className="h-[38px] rounded-md border border-line bg-surface px-3 text-xs text-ink outline-none focus:border-brand"
+          >
+            <option value="">Todas as categorias</option>
+            {(consultaCategorias.dados ?? []).map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
+          </select>
           <SegmentedControl
             label="Filtrar por status"
             options={opcoesStatus}
@@ -216,6 +238,7 @@ function ServicosPage() {
               setPagina(0)
             }}
           />
+          </div>
         </div>
 
         <div aria-busy={carregando} className={`transition-opacity duration-200 ${carregando && dados ? 'opacity-60' : ''}`}>
@@ -255,6 +278,7 @@ function ServicosPage() {
                 <thead>
                   <tr className="border-b border-line bg-surface-soft text-xs text-muted">
                     <th scope="col" className="px-6 py-3 font-normal">Serviço</th>
+                    <th scope="col" className="px-4 py-3 font-normal">Categoria</th>
                     <th scope="col" className="px-4 py-3 font-normal">Duração</th>
                     <th scope="col" className="px-4 py-3 font-normal">Profissionais</th>
                     <th scope="col" className="px-4 py-3 font-normal">Status</th>
@@ -274,6 +298,7 @@ function ServicosPage() {
                         <p className={`truncate font-medium ${servico.ativo ? 'text-ink' : 'text-muted'}`}>{servico.nome}</p>
                         <p className="mt-1 truncate text-xs text-muted">{servico.descricao ?? 'Sem descrição'}</p>
                       </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-muted">{servico.categoriaNome}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{formatarDuracao(servico.duracaoMinutos)}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <Profissionais total={servico.totalProfissionais} />
@@ -301,6 +326,7 @@ function ServicosPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className={`truncate text-[13px] font-medium ${servico.ativo ? 'text-ink' : 'text-muted'}`}>{servico.nome}</p>
+                        <p className="mt-1 text-[11px] font-medium text-brand">{servico.categoriaNome}</p>
                         <p className="mt-1 line-clamp-2 text-xs text-muted">{servico.descricao ?? 'Sem descrição'}</p>
                       </div>
                       <StatusBadge tone={servico.ativo ? 'success' : 'neutral'}>{servico.ativo ? 'Ativo' : 'Inativo'}</StatusBadge>
@@ -344,6 +370,12 @@ function ServicosPage() {
           </div>
         )}
       </Card>
+
+      <CategoriasServicoModal
+        open={categoriasAbertas}
+        onClose={() => setCategoriasAbertas(false)}
+        onSaved={recarregar}
+      />
 
       <ServicoFormModal
         key={formulario.chave}
