@@ -7,7 +7,9 @@ import Switch from '../../components/ui/Switch'
 import Textarea from '../../components/ui/Textarea'
 import { ApiError } from '../../lib/api'
 import { formatarDuracao } from '../../lib/formatters'
+import { useConsulta } from '../../lib/useConsulta'
 import { atualizarServico, criarServico } from './servicosApi'
+import { listarCategorias } from './categoriasApi'
 import type { Servico, ServicoEntrada } from './types'
 
 interface ServicoFormModalProps {
@@ -38,6 +40,10 @@ function validar(nome: string, descricao: string, duracao: string): Erros {
 }
 
 function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalProps) {
+  const consultaCategorias = useConsulta(listarCategorias, null)
+  const categorias = consultaCategorias.dados ?? []
+  const [categoriaId, setCategoriaId] = useState(servico?.categoriaId ? String(servico.categoriaId) : '')
+  const carregandoCategorias = consultaCategorias.carregando
   const [nome, setNome] = useState(servico?.nome ?? '')
   const [descricao, setDescricao] = useState(servico?.descricao ?? '')
   const [duracao, setDuracao] = useState(servico ? String(servico.duracaoMinutos) : '30')
@@ -48,6 +54,7 @@ function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalP
   const [salvando, setSalvando] = useState(false)
 
   const editando = servico !== null
+  const categoriaSelecionada = categoriaId || (servico?.categoriaId ? String(servico.categoriaId) : String(categorias[0]?.id ?? ''))
 
   function atualizarCampo(campo: Campo, valor: string) {
     if (campo === 'nome') setNome(valor)
@@ -67,6 +74,10 @@ function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalP
 
     const encontrados = validar(nome, descricao, duracao)
     setErros(encontrados)
+    if (!categoriaSelecionada || !categorias.some((item) => item.id === Number(categoriaSelecionada))) {
+      setErroGeral('Selecione uma categoria para o serviço.')
+      return
+    }
     if (Object.keys(encontrados).length > 0) return
 
     const dados: ServicoEntrada = {
@@ -74,6 +85,7 @@ function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalP
       descricao: descricao.trim() || null,
       duracaoMinutos: Number(duracao),
       ativo,
+      categoriaId: Number(categoriaSelecionada),
     }
 
     setSalvando(true)
@@ -127,9 +139,9 @@ function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalP
       }
     >
       <form id="servico-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {erroGeral && (
+        {(erroGeral || consultaCategorias.erro?.message) && (
           <p role="alert" className="rounded-md border border-[#F1C9CA] bg-[#FBEDED] px-3.5 py-2.5 text-xs leading-snug text-danger">
-            {erroGeral}
+            {erroGeral || consultaCategorias.erro?.message}
           </p>
         )}
 
@@ -142,6 +154,16 @@ function ServicoFormModal({ open, servico, onClose, onSaved }: ServicoFormModalP
           onChange={(event) => atualizarCampo('nome', event.target.value)}
           data-autofocus
         />
+
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">
+          Categoria
+          <select value={categoriaSelecionada} disabled={carregandoCategorias || categorias.length === 0}
+            onChange={(event) => setCategoriaId(event.target.value)} required
+            className="h-[38px] w-full rounded-md border border-line bg-surface px-3.5 text-xs text-ink outline-none transition-colors focus:border-brand focus:shadow-[0_0_0_4px_rgba(19,71,161,0.14)] disabled:opacity-60">
+            <option value="">{carregandoCategorias ? 'Carregando categorias…' : 'Selecione uma categoria'}</option>
+            {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
+          </select>
+        </label>
 
         <Textarea
           label="Descrição"
