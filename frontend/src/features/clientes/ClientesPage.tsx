@@ -146,7 +146,7 @@ function ClientesPage() {
                 <motion.tr key={cliente.id} {...animacaoLinha(index)} className="border-b border-line text-[13px] text-ink transition-colors duration-150 last:border-b-0 hover:bg-surface-soft">
                   <td className="max-w-0 px-6 py-3.5"><div className="flex items-center gap-3"><Avatar name={cliente.nome} /><div className="min-w-0"><p className="truncate font-medium">{cliente.nome}</p><p className="mt-1 truncate text-xs text-muted">{cliente.email}</p></div></div></td>
                   <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{cliente.telefone ? formatarTelefone(cliente.telefone) : <span className="text-placeholder">Não informado</span>}</td>
-                  <td className="px-4 py-3.5"><span className="inline-flex items-center gap-1.5 text-muted"><MapPin size={14} strokeWidth={1.6} />{cliente.endereco.cidade}/{cliente.endereco.uf}</span></td>
+                  <td className="px-4 py-3.5"><span className="inline-flex items-center gap-1.5 text-muted"><MapPin size={14} strokeWidth={1.6} />{cliente.endereco.cidade ? `${cliente.endereco.cidade}/${cliente.endereco.uf}` : 'Sem endereço'}</span></td>
                   <td className="w-[1%] px-6 py-3.5"><Acoes cliente={cliente} onEditar={() => abrirFormulario(cliente)} onExcluir={() => abrirExclusao(cliente)} /></td>
                 </motion.tr>
               ))}</tbody>
@@ -154,7 +154,7 @@ function ClientesPage() {
             <ul className="flex flex-col md:hidden">{clientes.map((cliente, index) => (
               <motion.li key={cliente.id} {...animacaoLinha(index)} className="border-b border-line px-4 py-4 last:border-b-0">
                 <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Avatar name={cliente.nome} /><div className="min-w-0"><p className="truncate text-[13px] font-medium text-ink">{cliente.nome}</p><p className="mt-1 truncate text-xs text-muted">{cliente.email}</p></div></div><Acoes cliente={cliente} onEditar={() => abrirFormulario(cliente)} onExcluir={() => abrirExclusao(cliente)} /></div>
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"><span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.6} />{cliente.telefone ? formatarTelefone(cliente.telefone) : 'Não informado'}</span><span className="inline-flex items-center gap-1.5"><MapPin size={14} strokeWidth={1.6} />{cliente.endereco.cidade}/{cliente.endereco.uf}</span></div>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"><span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.6} />{cliente.telefone ? formatarTelefone(cliente.telefone) : 'Não informado'}</span><span className="inline-flex items-center gap-1.5"><MapPin size={14} strokeWidth={1.6} />{cliente.endereco.cidade ? `${cliente.endereco.cidade}/${cliente.endereco.uf}` : 'Sem endereço'}</span></div>
               </motion.li>
             ))}</ul>
           </>}

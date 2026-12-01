@@ -48,6 +48,9 @@ export function useControleAgendamentos(opcoes: OpcoesControle = {}) {
     aoCancelarRef.current = opcoes.aoCancelar;
   });
 
+  // Erros devolvidos pela API (ex.: conflito de horário) aparecem como aviso
+  useEffect(() => agendamentosStore.aoFalhar((mensagem) => notificar('erro', mensagem)), [notificar]);
+
   const abrirNovo = useCallback((prefill?: Partial<DadosAgendamento>) => {
     setFormulario(prefill ? { modo: 'novo', prefill } : { modo: 'novo' });
   }, []);

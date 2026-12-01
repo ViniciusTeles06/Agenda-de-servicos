@@ -27,7 +27,7 @@ export class ApiError extends Error {
 
 const BASE_URL = String(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
-export type ModuloApi = 'auth' | 'servicos' | 'profissionais' | 'agendamentos' | 'atividades' | 'relatorios'
+export type ModuloApi = 'auth' | 'servicos' | 'profissionais' | 'agendamentos' | 'clientes' | 'atividades' | 'relatorios'
 
 const MODULOS_LIGADOS = String(import.meta.env.VITE_API_MODULOS ?? '')
   .split(',')
