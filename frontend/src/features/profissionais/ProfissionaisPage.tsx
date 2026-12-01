@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { CalendarOff, Clock3, Pencil, Phone, Plus, Power, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
@@ -322,7 +323,7 @@ function ProfissionaisPage() {
                         <div className="flex items-center gap-3">
                           <Avatar name={profissional.nome} />
                           <div className="min-w-0">
-                            <p className={`truncate font-medium ${profissional.ativo ? 'text-ink' : 'text-muted'}`}>{profissional.nome}</p>
+                            <Link to={`/app/profissionais/${profissional.id}`} className={`block truncate font-medium hover:underline ${profissional.ativo ? 'text-ink' : 'text-muted'}`}>{profissional.nome}</Link>
                             <p className="mt-1 truncate text-xs text-muted">{profissional.email}</p>
                           </div>
                         </div>
@@ -359,7 +360,7 @@ function ProfissionaisPage() {
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={profissional.nome} />
                         <div className="min-w-0">
-                          <p className={`truncate text-[13px] font-medium ${profissional.ativo ? 'text-ink' : 'text-muted'}`}>{profissional.nome}</p>
+                          <Link to={`/app/profissionais/${profissional.id}`} className={`block truncate text-[13px] font-medium hover:underline ${profissional.ativo ? 'text-ink' : 'text-muted'}`}>{profissional.nome}</Link>
                           <p className="mt-1 truncate text-xs text-muted">{profissional.email}</p>
                         </div>
                       </div>

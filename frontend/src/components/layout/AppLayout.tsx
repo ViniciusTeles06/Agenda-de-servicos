@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { useSessao } from '../../lib/sessao'
+import { useSessao } from '../../lib/sessaoContext'
 import ToastProvider from '../ui/toast/ToastProvider'
 import Topbar from './Topbar'
 

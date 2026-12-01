@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react'
-
 export interface Usuario {
   id: number
   nome: string
@@ -11,76 +9,50 @@ export interface Sessao {
   usuario: Usuario
 }
 
+/** Por que a sessao terminou: o usuario clicou em Sair ou a API recusou o token (401). */
+export type MotivoEncerramento = 'saiu' | 'expirou'
+
+/** Evento disparado sempre que a sessao muda. O SessaoProvider escuta e repassa para o reducer. */
+export type MudancaSessao =
+  | { tipo: 'ENTROU'; sessao: Sessao }
+  | { tipo: 'SAIU' }
+  | { tipo: 'EXPIROU' }
+
 const CHAVE = 'servicehub:sessao'
-const EVENTO = 'servicehub:sessao'
+export const EVENTO_SESSAO = 'servicehub:sessao'
 
-let atual: Sessao | null | undefined
-
-function ler(): Sessao | null {
-  if (atual !== undefined) return atual
-
+export function obterSessao(): Sessao | null {
   try {
     const texto = window.localStorage.getItem(CHAVE)
-    atual = texto ? (JSON.parse(texto) as Sessao) : null
+    return texto ? (JSON.parse(texto) as Sessao) : null
   } catch {
-    atual = null
+    return null
   }
-
-  return atual
 }
 
-function avisar() {
-  window.dispatchEvent(new Event(EVENTO))
-}
-
-export function obterSessao() {
-  return ler()
+function avisar(mudanca: MudancaSessao) {
+  window.dispatchEvent(new CustomEvent<MudancaSessao>(EVENTO_SESSAO, { detail: mudanca }))
 }
 
 export function salvarSessao(sessao: Sessao) {
-  atual = sessao
-
   try {
     window.localStorage.setItem(CHAVE, JSON.stringify(sessao))
   } catch {
-    return avisar()
+    // sem localStorage a sessao vale so enquanto a aba estiver aberta
   }
 
-  avisar()
+  avisar({ tipo: 'ENTROU', sessao })
 }
 
-export function encerrarSessao() {
-  atual = null
-
+export function encerrarSessao(motivo: MotivoEncerramento = 'saiu') {
   try {
     window.localStorage.removeItem(CHAVE)
   } catch {
-    return avisar()
+    // nada a remover
   }
 
-  avisar()
+  avisar(motivo === 'expirou' ? { tipo: 'EXPIROU' } : { tipo: 'SAIU' })
 }
 
-function assinar(aoMudar: () => void) {
-  const aoMudarSessao = () => {
-    atual = undefined
-    aoMudar()
-  }
-
-  const aoMudarArmazenamento = (evento: StorageEvent) => {
-    if (evento.key !== CHAVE) return
-    aoMudarSessao()
-  }
-
-  window.addEventListener(EVENTO, aoMudarSessao)
-  window.addEventListener('storage', aoMudarArmazenamento)
-
-  return () => {
-    window.removeEventListener(EVENTO, aoMudarSessao)
-    window.removeEventListener('storage', aoMudarArmazenamento)
-  }
-}
-
-export function useSessao() {
-  return useSyncExternalStore(assinar, ler, () => null)
-}
+/** Chave usada no localStorage, para sincronizar abas diferentes. */
+export const CHAVE_SESSAO = CHAVE

@@ -5,11 +5,14 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/lexend-exa'
 import './index.css'
 import App from './App.tsx'
+import SessaoProvider from './components/SessaoProvider.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <SessaoProvider>
+        <App />
+      </SessaoProvider>
     </BrowserRouter>
   </StrictMode>,
 )

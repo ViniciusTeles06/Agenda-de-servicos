@@ -106,6 +106,13 @@ export async function listarProfissionais(filtros: FiltrosProfissional): Promise
   return paginar(filtrados, filtros.pagina, filtros.tamanho)
 }
 
+export async function obterProfissional(id: number): Promise<Profissional> {
+  if (apiAtiva('profissionais')) return requisicao(`/api/profissionais/${id}`)
+
+  await esperar()
+  return paraResposta(buscarPorId(id))
+}
+
 export async function criarProfissional(dados: ProfissionalEntrada): Promise<Profissional> {
   if (apiAtiva('profissionais')) {
     return requisicao('/api/profissionais', { method: 'POST', body: JSON.stringify(dados) })

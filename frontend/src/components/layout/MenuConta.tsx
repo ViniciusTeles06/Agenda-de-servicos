@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useNavigate } from 'react-router'
-import { encerrarSessao, useSessao } from '../../lib/sessao'
+import { useSessaoContexto } from '../../lib/sessaoContext'
 import Avatar from '../ui/Avatar'
 
 function MenuConta() {
-  const sessao = useSessao()
+  const { estado, sair: encerrar } = useSessaoContexto()
+  const sessao = estado.sessao
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
   const [aberto, setAberto] = useState(false)
@@ -39,7 +40,7 @@ function MenuConta() {
 
   function sair() {
     setAberto(false)
-    encerrarSessao()
+    encerrar()
     navigate('/login', { replace: true })
   }
 
